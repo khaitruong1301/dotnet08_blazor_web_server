@@ -1,0 +1,57 @@
+@page "/signalr-client"
+@inject NavigationManager _navService
+
+
+@implements IDisposable
+
+
+<div id="content">
+
+    @foreach (var msg in lstMessage)
+    {
+        <p>@msg</p>
+    }
+
+
+    <button class="btn btn-danger" @onclick="PushMessage">Push message</button>
+</div>
+
+
+
+
+@code {
+    HubConnection hubConnection;
+
+    private List<string> lstMessage = new List<string>();
+    private async Task PushMessage()
+    {
+        if (hubConnection != null)
+        {
+            Console.WriteLine("invoking SendMessage from client");
+            await hubConnection.InvokeAsync("SendMessage", "Message from client");
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        hubConnection = new HubConnectionBuilder()
+            .WithUrl(@$"http://localhost:5190/room-hub")
+            .Build();
+
+        //Cài đặt sự kiện lắng nghe phát thông báo (phải đăng ký TRƯỚC khi StartAsync)
+        hubConnection.On<string>( "phat_thong_bao",async ( msg) =>
+        {
+            Console.WriteLine("razor component received message: " + msg);
+            lstMessage.Add(msg);
+            await InvokeAsync(StateHasChanged);
+        });
+
+        await hubConnection.StartAsync();
+    }
+
+
+    public void Dispose()
+    {
+        _ = hubConnection.DisposeAsync();
+    }
+}

@@ -1,0 +1,61 @@
+@page "/demo-room-hub"
+
+@inject RoomService _roomService
+
+@implements IDisposable
+<div class="container">
+    <h3>Demo room service</h3>
+    <div class="row">
+        <div class="col-md-4">
+            <button class="btn btn-success" @onclick="AddRoom">Add room</button>
+            <input type="text" @bind="roomName" class="form-control" placeholder="Enter room name" />
+        </div>
+        <div class="col-md-8">
+            <h3>List room</h3>
+            @foreach (RoomDTO room in lstRoom)
+            {
+
+                <div class=" border border-1 p-3">Room: @room.Name</div>
+            }
+        </div>
+    </div>
+</div>
+
+
+@code{
+    public List<RoomDTO> lstRoom { get; set; } = new List<RoomDTO>();
+    string roomName = "";
+
+    public HubConnection _hubConnection;
+    protected override async Task OnInitializedAsync()
+    {
+        _roomService.OnChange += StateHasChanged;
+         _hubConnection = new HubConnectionBuilder()
+            .WithUrl("http://localhost:5190/room-hub")
+            .Build();
+
+         await _hubConnection.StartAsync();
+
+        _hubConnection.On<List<RoomDTO>>("get_all_room", async (rooms) =>
+        {
+            lstRoom = rooms;
+            await InvokeAsync(StateHasChanged);
+        });
+
+    }
+    
+    private async Task AddRoom()
+    {
+        if (string.IsNullOrWhiteSpace(roomName))
+            return;
+        //Gọi room hub server để thêm phòng
+        await _hubConnection.InvokeAsync("AddRoom", roomName);
+        roomName = "";
+    }
+
+    public void Dispose()
+    {
+        _roomService.OnChange -= StateHasChanged;
+        _hubConnection?.DisposeAsync();
+    }
+}
